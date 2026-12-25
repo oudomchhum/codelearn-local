@@ -18,6 +18,15 @@ body.light{background:#eef1ff;color:#151a33}body.light .card,body.light header{b
 <div class="feat"><b>Predict output</b><p id="predictQ"></p><input id="predictInput" placeholder="Type output you predict" style="width:100%;padding:10px;border-radius:10px"> <button class="act" id="checkPredict">Check predict</button><p id="predictResult"></p></div>
 <div class="feat"><b>Fill blank</b><p id="fillQ"></p><input id="fillInput" placeholder="Missing word/symbol" style="width:100%;padding:10px;border-radius:10px"> <button class="act" id="checkFill">Check fill</button><p id="fillResult"></p></div>
 <div class="feat"><b>Project ladder</b><div id="projects"></div><button class="act" id="saveProject">Save my code project</button> <button class="act" id="downloadCode">Download code file</button><p id="projectResult"></p></div>
+<div class="feat" id="gamesPanel"><h3>🎮 Games for fun learning</h3>
+<p id="gameScore"></p>
+<button class="act" onclick="startBugHunt()">🐛 Bug Hunt</button>
+<button class="act" onclick="startOutputRace()">🏁 Output Race</button>
+<button class="act" onclick="startTyping()">⌨️ Typing Race</button>
+<button class="act" onclick="startMemory()">🃏 Memory Match</button>
+<button class="act" onclick="startBoss()">👹 Boss Debug</button>
+<button class="act" onclick="startShopGame()">🛒 Shop Builder</button>
+<div id="gameArea" style="margin-top:10px"></div></div>
 <h3>Quiz: pick the right one</h3><p id="quizQ"></p><div id="quizOpts"></div><p id="quizResult"></p><button class="act hintB" id="nextQuiz">Next question</button><br><button class="act hintB" id="explainBtn">Explain</button><p id="explainEl"></p><button class="act hintB" id="hintBtn">Hint 1</button><p id="hintEl"></p></section>
 <section class="card"><div style="display:flex;justify-content:space-between"><b id="fileTab"></b><span class="muted" id="compilerStatus"></span></div><div class="toolbar"><button id="copyBtn">Copy code</button><button id="formatBtn">Format</button><button id="fontMinus">A-</button><button id="fontPlus">A+</button><button id="themeBtn">Light/Dark</button><button id="playBtn">Playground</button></div><div class="editorWrap"><div id="lines"></div><pre id="highlight"></pre><textarea id="code" spellcheck="false"></textarea></div><h3>Program input (stdin)</h3><textarea id="stdin" placeholder="Input for cin / scanf / ReadLine"></textarea><div><button class="act run" id="runBtn">▶ Run</button><button class="act check" id="checkBtn">✓ Check</button><button class="act hintB" id="resetBtn">Reset code</button></div><h3>Output / Tests</h3><pre id="result">Press Run to see output. Press Check to test and earn XP.</pre></section>
 </main>
@@ -160,7 +169,43 @@ $('downloadCode').onclick=()=>{let ext=track==='C'?'main.c':track==='C++'?'main.
 $('exportProgress').onclick=()=>{let data={app:'codelearn-local',version:1,done};for(let k of Object.keys(localStorage))if(k.startsWith('cl4_')||k.startsWith('cl5_'))data[k]=localStorage.getItem(k);let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}));a.download='codelearn-progress.json';a.click()};
 $('importProgress').onchange=e=>{let f=e.target.files[0];if(!f)return;f.text().then(t=>{let d=JSON.parse(t);if(d.app!=='codelearn-local')return alert('Wrong file');for(let k of Object.keys(d))if(k.startsWith('cl4_')||k.startsWith('cl5_'))localStorage.setItem(k,d[k]);alert('Progress imported');location.reload()})};
 function markWeak(){let weak=JSON.parse(localStorage.getItem('cl5_weak')||'[]');weak.unshift({track,idx,at:Date.now()});localStorage.setItem('cl5_weak',JSON.stringify(weak.slice(0,30)))}
+
+let game={score:+(localStorage.getItem('cl5_game_score')||0),combo:0,bossHp:100,hearts:3,coins:+(localStorage.getItem('cl5_game_coins')||100),sales:0};
+function gameSave(){localStorage.setItem('cl5_game_score',game.score);localStorage.setItem('cl5_game_coins',game.coins);$('gameScore').textContent='Game score '+game.score+' • Combo x'+game.combo+' • Coins '+game.coins}
+function gameWin(points,msg){game.combo++;game.score+=points+Math.min(game.combo,5);gameSave();return msg+' +'+points+' score, combo x'+game.combo}
+function gameLose(msg){game.combo=0;gameSave();markWeak();return msg}
+const BUG_LINES=[
+{code:['int main() {','    cout >> "Cap";','    return 0;','}'],bug:1,explain:'cout uses << not >>'},
+{code:['int score = 75;','if (score = 75)','    cout << "Pass";'],bug:1,explain:'Compare ==, assign ='},
+{code:['for(int i=1;i<5;i++)','    cout << i;','// print 1 2 3 4 5'],bug:0,explain:'i<=5 includes 5'},
+{code:['int a[] = {10,20,30};','cout << a[3];'],bug:1,explain:'Last index 2, size-1'},
+{code:['Console.WriteLine("Hi")','// C#'],bug:0,explain:'Missing semicolon ;'}];
+let bugRound=0;
+function startBugHunt(){let b=BUG_LINES[bugRound%BUG_LINES.length];$('gameArea').innerHTML='<b>Bug Hunt: click bug line</b>'+b.code.map((line,i)=>`<button class="quizOpt" onclick="answerBug(${i})">${i+1}. ${esc(line)}</button>`).join('')+'<p id="gameResult"></p>'}
+function answerBug(i){let b=BUG_LINES[bugRound%BUG_LINES.length];if(i===b.bug){$('gameResult').textContent=gameWin(10,'✓ Bug found! '+b.explain);bugRound++;setTimeout(startBugHunt,1200)}else $('gameResult').textContent=gameLose('✗ Not bug line. Hint: '+b.explain)}
+const RACE=[
+{code:'int total=0;\nfor(int i=1;i<=3;i++) total+=i;\ncout<<total;',options:['3','6','7','error'],answer:1,explain:'1+2+3=6'},
+{code:'int score=40;\nif(score>=50) cout<<"Pass"; else cout<<"Fail";',options:['Pass','Fail','40','error'],answer:1,explain:'40 < 50 Fail'},
+{code:'int a[]={10,20,30};\ncout<<a[1];',options:['10','20','30','error'],answer:1,explain:'index1 = 20'},
+{code:'double x=7/2;\ncout<<x;',options:['3.5','3','4','error'],answer:1,explain:'integer division 7/2=3'},
+{code:'string name="Cap";\ncout<<name+" 35";',options:['Cap35','Cap 35','35 Cap','error'],answer:1,explain:'string join'}];
+let raceRound=0;
+function startOutputRace(){let q=RACE[raceRound%RACE.length];$('gameArea').innerHTML='<b>Output Race: pick output</b><pre>'+esc(q.code)+'</pre>'+q.options.map((o,i)=>`<button class="quizOpt" onclick="answerRace(${i})">${String.fromCharCode(65+i)}. ${o}</button>`).join('')+'<p id="gameResult"></p>'}
+function answerRace(i){let q=RACE[raceRound%RACE.length];if(i===q.answer){$('gameResult').textContent=gameWin(10,'✓ Correct output! '+q.explain);raceRound++;setTimeout(startOutputRace,1200)}else $('gameResult').textContent=gameLose('✗ Wrong. '+q.explain)}
+const TYPING=['cout << "Cap";','#include <iostream>','using namespace std;','Console.WriteLine("Hi");','for (int i = 0; i < 5; i++)','class Product {','return 0;'];
+let typingIdx=0,typingStart=0;
+function startTyping(){let target=TYPING[typingIdx%TYPING.length];typingStart=Date.now();$('gameArea').innerHTML='<b>Typing Race: type exact</b><pre>'+esc(target)+'</pre><input id="typingInput" autocomplete="off" style="width:100%;padding:11px;border-radius:10px" placeholder="Type here"><p id="gameResult"></p>';$('typingInput').focus();$('typingInput').oninput=e=>{if(e.target.value===target){let sec=Math.max(1,Math.round((Date.now()-typingStart)/1000));$('gameResult').textContent=gameWin(10,'✓ Clean typing in '+sec+'s');typingIdx++;setTimeout(startTyping,1200)}else if(!target.startsWith(e.target.value))$('gameResult').textContent='Wrong char, check spelling/capital/symbol'}}
+const MEMORY_PAIRS=[['class','blueprint'],['object','real thing'],['loop','repeat'],['array','[0][1][2]'],['variable','box value'],['debug','find bug']];
+let memOpen=[],memMatched=0;
+function startMemory(){memOpen=[];memMatched=0;let cards=[];MEMORY_PAIRS.slice(0,4).forEach((p,i)=>{cards.push({id:i,text:p[0]});cards.push({id:i,text:p[1]})});cards.sort(()=>Math.random()-.5);$('gameArea').innerHTML='<b>Memory Match: flip 2 cards</b><div>'+cards.map((c,i)=>`<button class="badge" id="mem${i}" onclick="flipMemory(${i},${c.id},'${c.text}')">?</button>`).join('')+'</div><p id="gameResult"></p>';window._memCards=cards}
+function flipMemory(i,id,text){let btn=$('mem'+i);if(btn.textContent!=='?')return;btn.textContent=text;memOpen.push({i,id});if(memOpen.length===2){if(memOpen[0].id===memOpen[1].id){memMatched++;$('gameResult').textContent=gameWin(10,'✓ Match! '+memMatched+'/4');if(memMatched===4)$('gameResult').textContent+=' You win Memory!'}else{let a=memOpen[0].i,b=memOpen[1].i;setTimeout(()=>{$('mem'+a).textContent='?';$('mem'+b).textContent='?'},700);$('gameResult').textContent=gameLose('✗ Not match')}memOpen=[]}}
+function startBoss(){game.bossHp=100;game.hearts=3;bossQuestion()}
+function bossQuestion(){let q=RACE[Math.floor(Math.random()*RACE.length)];window._bossQ=q;$('gameArea').innerHTML='<b>👹 Boss Debug</b><p>Boss HP '+game.bossHp+' ❤️ '+game.hearts+'</p><pre>'+esc(q.code)+'</pre>'+q.options.map((o,i)=>`<button class="quizOpt" onclick="answerBoss(${i})">${o}</button>`).join('')+'<p id="gameResult"></p>'}
+function answerBoss(i){let q=window._bossQ;if(i===q.answer){game.bossHp-=25;$('gameResult').textContent=gameWin(15,'✓ Hit boss! '+q.explain);if(game.bossHp<=0){$('gameArea').innerHTML='<b>🏆 Boss defeated! Badge Boss Hunter</b>';return}setTimeout(bossQuestion,1200)}else{game.hearts--;$('gameResult').textContent=gameLose('✗ Boss hit you. '+q.explain);if(game.hearts<=0){$('gameArea').innerHTML='<b>Boss win this time. Review weak and try again.</b>';return}setTimeout(bossQuestion,1400)}}
+function startShopGame(){$('gameArea').innerHTML='<b>🛒 Shop Builder Game</b><p>Coins '+game.coins+' • Sales '+game.sales+'</p><button class="act" onclick="shopBuy()">Buy Cap stock -10 coins</button> <button class="act" onclick="shopSell()">Sell Cap +35 coins</button><p id="gameResult">Buy stock, sell to customer, learn price/stock/profit. Later code this in C++ Shop.</p>'}
+function shopBuy(){if(game.coins>=10){game.coins-=10;gameSave();startShopGame();$('gameResult').textContent='Bought Cap stock. Coins '+game.coins}else $('gameResult').textContent='Not enough coins, pass lesson/game first'}
+function shopSell(){game.coins+=35;game.sales++;gameSave();startShopGame();$('gameResult').textContent=gameWin(5,'Sold Cap +35 coins. Sales '+game.sales)}
 function daily(){let today=new Date().toISOString().slice(0,10);let dc=Object.values(done).filter(x=>(x.at||'').startsWith(today)).length;$('daily').textContent=`Today goal: ${Math.min(dc,3)}/3 lessons ${dc>=3?'✓ bonus done':'●'.repeat(dc)+'○'.repeat(Math.max(0,3-dc))}`}
-let oldRender=render; render=function(){oldRender();daily();highlight();renderQuiz();renderFeatures();let a=document.querySelector('.lesson.active');if(a)a.scrollIntoView({block:'center'})};
+let oldRender=render; render=function(){oldRender();daily();highlight();renderQuiz();renderFeatures();gameSave();let a=document.querySelector('.lesson.active');if(a)a.scrollIntoView({block:'center'})};
 render();
 </script></body></html>
