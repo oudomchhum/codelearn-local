@@ -5,11 +5,11 @@ let busy=false;
 function killTree(pid){ if(pid) spawn(path.join(process.env.SystemRoot||'C:\\Windows','System32','taskkill.exe'),['/PID',String(pid),'/T','/F'],{shell:false,windowsHide:true,stdio:'ignore'}); }
 function run(exe,args,cwd,input='',timeout=3000){
  return new Promise(resolve=>{
-  const child=spawn(exe,args,{cwd,shell:false,windowsHide:true,env:{...process.env,TEMP:cwd,TMP:cwd,DOTNET_CLI_TELEMETRY_OPTOUT:'1',DOTNET_NOLOGO:'1'}});
+  const child=spawn(exe,args,{cwd,shell:false,windowsHide:true,env:{PATH:process.env.PATH,SystemRoot:process.env.SystemRoot,TEMP:cwd,TMP:cwd,USERPROFILE:process.env.USERPROFILE,HOME:process.env.USERPROFILE,APPDATA:process.env.APPDATA,LOCALAPPDATA:process.env.LOCALAPPDATA,ProgramFiles:process.env.ProgramFiles,ProgramData:process.env.ProgramData,windir:process.env.windir,ComSpec:process.env.ComSpec,DOTNET_CLI_TELEMETRY_OPTOUT:'1',DOTNET_NOLOGO:'1'}});
   let out='',err='',timed=false;
   const timer=setTimeout(()=>{timed=true;killTree(child.pid)},timeout);
-  child.stdout.on('data',d=>{out+=d; if(out.length>65536)killTree(child.pid)});
-  child.stderr.on('data',d=>{err+=d; if(err.length>65536)killTree(child.pid)});
+  child.stdout.on('data',d=>{if(out.length<65536)out+=d; if(out.length>65536)killTree(child.pid)});
+  child.stderr.on('data',d=>{if(err.length<65536)err+=d; if(err.length>65536)killTree(child.pid)});
   child.on('error',e=>{clearTimeout(timer);resolve({ok:false,code:-1,stdout:out,stderr:err+e.message,timedOut:timed})});
   child.on('close',code=>{clearTimeout(timer);resolve({ok:code===0&&!timed,code,stdout:out.slice(0,65536),stderr:err.slice(0,65536),timedOut:timed})});
   child.stdin.on('error',()=>{}); child.stdin.end(input);
@@ -44,13 +44,13 @@ const server=http.createServer(async(req,res)=>{
  if(!['127.0.0.1:'+PORT,'localhost:'+PORT].includes(host)){res.writeHead(403);return res.end('bad host')}
  if(req.url==='/'||req.url==='/index.html'){
    let html=fs.readFileSync(path.join(__dirname,'index.html'),'utf8').replace('__TOKEN__',TOKEN);
-   res.writeHead(200,{'Content-Type':'text/html'}); return res.end(html);
+   res.writeHead(200,{'Content-Type':'text/html','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'}); return res.end(html);
  }
  if(req.headers['x-codelearn-token']!==TOKEN){res.writeHead(401);return res.end('unauthorized')}
  if(req.url==='/api/health'){let sdk=false;try{const {execFileSync}=require('child_process');sdk=execFileSync('C:\\Program Files\\dotnet\\dotnet.exe',['--list-sdks'],{timeout:5000,env:{...process.env,USERPROFILE:process.env.USERPROFILE||os.homedir(),HOME:process.env.USERPROFILE||os.homedir()}}).toString().trim().length>0}catch{} res.writeHead(200,{'Content-Type':'application/json'});return res.end(JSON.stringify({ok:true,gcc:fs.existsSync('C:\\msys64\\ucrt64\\bin\\gcc.exe'),gpp:fs.existsSync('C:\\msys64\\ucrt64\\bin\\g++.exe'),dotnet:fs.existsSync('C:\\Program Files\\dotnet\\dotnet.exe'),dotnetSdk:sdk}))}
 
  if(req.url==='/api/tts'&&req.method==='POST'){
-   let body=''; req.on('data',d=>{body+=d; if(body.length>10000)req.destroy()});
+   let body=''; req.setEncoding('utf8'); req.on('data',d=>{body+=d; if(body.length>10000)req.destroy()});
    req.on('end',async()=>{
      try{
        const j=JSON.parse(body);
@@ -71,7 +71,7 @@ const server=http.createServer(async(req,res)=>{
  }
 
  if(req.url==='/api/sql'&&req.method==='POST'){
-   let body=''; req.on('data',d=>{body+=d; if(body.length>20000)req.destroy()});
+   let body=''; req.setEncoding('utf8'); req.on('data',d=>{body+=d; if(body.length>20000)req.destroy()});
    req.on('end',()=>{
      try{
        const j=JSON.parse(body); const sql=String(j.sql||'').slice(0,8000);
@@ -101,7 +101,7 @@ const server=http.createServer(async(req,res)=>{
  }
  if(req.url==='/api/run'&&req.method==='POST'){
    if(busy){res.writeHead(429,{'Content-Type':'application/json'});return res.end(JSON.stringify({status:'busy',stderr:'One run at a time'}))}
-   let body=''; req.on('data',d=>{body+=d; if(body.length>70000)req.destroy()});
+   let body=''; req.setEncoding('utf8'); req.on('data',d=>{body+=d; if(body.length>70000)req.destroy()});
    req.on('end',async()=>{
      try{
        const j=JSON.parse(body);
