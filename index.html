@@ -9,11 +9,16 @@ body.light{background:#eef1ff;color:#151a33}body.light .card,body.light header{b
 .celebrate{animation:pop .5s ease}@keyframes pop{0%{transform:scale(.96)}60%{transform:scale(1.03)}100%{transform:scale(1)}}
 .quizOpt{display:block;width:100%;text-align:left;margin:7px 0;padding:11px;border-radius:10px;border:1px solid #2a3054;background:#10142a;color:#fff;cursor:pointer;font-weight:700}.quizOpt.correct{border-color:#4ade80;background:#12351f}.quizOpt.wrong{border-color:#ff7b7b;background:#3a1620}
 #list{max-height:55vh;overflow-y:auto;padding-right:6px;scrollbar-width:thin;scrollbar-color:#ff8a3d #10142a}#list::-webkit-scrollbar{width:8px}#list::-webkit-scrollbar-thumb{background:#ff8a3d;border-radius:99px}#list::-webkit-scrollbar-track{background:#10142a}main>section:first-child{position:sticky;top:76px;max-height:calc(100vh - 90px);overflow:hidden}
+.feat{border:1px solid #2a3054;border-radius:14px;padding:12px;margin:10px 0;background:#10142a}.badge{display:inline-block;padding:6px 9px;border-radius:99px;background:#1b2142;margin:3px;font-weight:800}.badge.lock{opacity:.45}.chip{display:inline-block;padding:5px 8px;border-radius:99px;background:#231b3d;margin:2px;cursor:pointer}.errLine{background:#5a1620!important;color:#fff}
 </style></head><body>
 <header><div class="logo">Code<span>Learn</span> Local</div><nav class="tracks" id="trackBtns"></nav><div class="xp" id="xp"></div></header>
 <main>
 <section class="card"><h2 id="journeyTitle"></h2><div class="bar"><i id="progBar"></i></div><p class="muted" id="progText"></p><button class="act next" id="continueBtn">Continue →</button><input class="search" id="search" placeholder="Search lessons..."><p class="muted" id="daily"></p><div id="list"></div><p class="muted">Local only on your PC. C/C++ real compile. C# real compile with .NET SDK. Do not run code from strangers.</p><p id="health" class="muted"></p></section>
-<section class="card"><span class="badge" id="meta"></span><h2 id="title"></h2><p id="concept"></p><h3>Example</h3><pre id="example"></pre><h3>Your task</h3><p id="task"></p><h3>Expected output</h3><pre id="expected"></pre><h3>Quiz: pick the right one</h3><p id="quizQ"></p><div id="quizOpts"></div><p id="quizResult"></p><button class="act hintB" id="nextQuiz">Next question</button><br><button class="act hintB" id="explainBtn">Explain</button><p id="explainEl"></p><button class="act hintB" id="hintBtn">Hint 1</button><p id="hintEl"></p></section>
+<section class="card"><span class="badge" id="meta"></span><h2 id="title"></h2><p id="concept"></p><h3>Example</h3><pre id="example"></pre><h3>Your task</h3><p id="task"></p><h3>Expected output</h3><pre id="expected"></pre><div class="feat"><b>Picture diagram</b><div id="diagram"></div><div id="glossary"></div><button class="act" id="langToggle">EN / ខ្មែរ explain</button> <button class="act" id="readTask">🔊 Read task</button></div>
+<div class="feat"><b>Predict output</b><p id="predictQ"></p><input id="predictInput" placeholder="Type output you predict" style="width:100%;padding:10px;border-radius:10px"> <button class="act" id="checkPredict">Check predict</button><p id="predictResult"></p></div>
+<div class="feat"><b>Fill blank</b><p id="fillQ"></p><input id="fillInput" placeholder="Missing word/symbol" style="width:100%;padding:10px;border-radius:10px"> <button class="act" id="checkFill">Check fill</button><p id="fillResult"></p></div>
+<div class="feat"><b>Project ladder</b><div id="projects"></div><button class="act" id="saveProject">Save my code project</button> <button class="act" id="downloadCode">Download code file</button><p id="projectResult"></p></div>
+<h3>Quiz: pick the right one</h3><p id="quizQ"></p><div id="quizOpts"></div><p id="quizResult"></p><button class="act hintB" id="nextQuiz">Next question</button><br><button class="act hintB" id="explainBtn">Explain</button><p id="explainEl"></p><button class="act hintB" id="hintBtn">Hint 1</button><p id="hintEl"></p></section>
 <section class="card"><div style="display:flex;justify-content:space-between"><b id="fileTab"></b><span class="muted" id="compilerStatus"></span></div><div class="toolbar"><button id="copyBtn">Copy code</button><button id="formatBtn">Format</button><button id="fontMinus">A-</button><button id="fontPlus">A+</button><button id="themeBtn">Light/Dark</button><button id="playBtn">Playground</button></div><div class="editorWrap"><div id="lines"></div><pre id="highlight"></pre><textarea id="code" spellcheck="false"></textarea></div><h3>Program input (stdin)</h3><textarea id="stdin" placeholder="Input for cin / scanf / ReadLine"></textarea><div><button class="act run" id="runBtn">▶ Run</button><button class="act check" id="checkBtn">✓ Check</button><button class="act hintB" id="resetBtn">Reset code</button></div><h3>Output / Tests</h3><pre id="result">Press Run to see output. Press Check to test and earn XP.</pre></section>
 </main>
 <footer><button class="act hintB" id="backBtn">← Back</button><span id="footProg" class="muted"></span><button class="act next" id="nextBtn">Next lesson →</button></footer>
@@ -111,11 +116,51 @@ function renderQuiz(){
 function answerQuiz(i,btn){
  let q=(QUIZ[track]||[])[quizIdx]; let ok=i===q[2];
  document.querySelectorAll('.quizOpt').forEach((b,j)=>{b.disabled=true;if(j===q[2])b.classList.add('correct');else if(j===i)b.classList.add('wrong')});
- $('quizResult').innerHTML=(ok?'✓ Correct! +5 XP<br>':'✗ Wrong. Correct answer is '+String.fromCharCode(65+q[2])+'.<br>')+q[3];
+ if(!ok)markWeak();$('quizResult').innerHTML=(ok?'✓ Correct! +5 XP<br>':'✗ Wrong. Correct answer is '+String.fromCharCode(65+q[2])+'.<br>')+q[3];
  if(ok){let k='quiz:'+track+':'+quizIdx;if(!done[k]){done[k]={xp:5,at:new Date().toISOString()};save();$('xp').textContent='⭐ '+xpTotal()+' XP • Level '+(1+Math.floor(xpTotal()/100))}}
 }
 $('nextQuiz').onclick=()=>{quizIdx++;renderQuiz()};
+
+let lang=localStorage.getItem('cl4_lang')||'en';
+const GLOSS={variable:'ប្រអប់រក្សាតម្លៃ',class:'ប្លង់ / blueprint',object:'របស់ពិតពី class',loop:'រង្វិលជុំ ធ្វើម្តងទៀត',function:'ម៉ាស៊ីនធ្វើការងារ',array:'ប្រអប់ជួរ index 0',string:'អត្ថបទ',integer:'លេខគត់',condition:'លក្ខខណ្ឌ if',debug:'រក bug ហើយកែ',pointer:'អាសយដ្ឋានក្នុង memory',vector:'list ក្នុង C++',method:'function ក្នុង class',compile:'បម្លែង code ទៅ program',output:'លទ្ធផលចេញ',input:'ទិន្នន័យចូល'};
+function chapterOf(t){t=t.toLowerCase();if(t.includes('debug'))return'Debug';if(t.includes('project shop'))return'Project Shop';if(t.includes('class')||t.includes('object')||t.includes('inherit')||t.includes('interface'))return'OOP';if(t.includes('loop')||t.includes('for')||t.includes('while'))return'Loops';if(t.includes('function')||t.includes('method'))return'Functions';if(t.includes('array')||t.includes('vector')||t.includes('list')||t.includes('pointer'))return'Arrays / Pointers';if(t.includes('if')||t.includes('switch')||t.includes('condition'))return'Control Flow';return'Basics'}
+function streakDays(){let days=new Set(Object.values(done).map(x=>x.at&&x.at.slice(0,10)).filter(Boolean));let n=0,d=new Date();while(days.has(d.toISOString().slice(0,10))){n++;d.setDate(d.getDate()-1)}return n}
+function dailyIndex(){let key=new Date().toISOString().slice(0,10)+track;let h=0;for(let c of key)h=(h*31+c.charCodeAt(0))>>>0;return h%TRACKS[track].length}
+function badges(){let xp=xpTotal(),doneCount=Object.keys(done).filter(k=>k.includes(':')).length;let list=[['First Compile',doneCount>=1],['Quiz Star',Object.keys(done).some(k=>k.startsWith('quiz:'))],['Bug Hunter',Object.keys(done).some(k=>k.toLowerCase().includes('debug'))],['Shop Builder',Object.keys(done).some(k=>k.toLowerCase().includes('shop'))],['100 XP',xp>=100],['7 Day Streak',streakDays()>=7]];return list.map(b=>`<span class="badge ${b[1]?'':'lock'}">${b[1]?'🏅':'🔒'} ${b[0]}</span>`).join('')}
+function diagram(){let t=(lesson().title+' '+lesson().concept).toLowerCase();let box=(a,b)=>`<svg width="100%" height="90" viewBox="0 0 320 90"><rect x="10" y="25" width="120" height="45" rx="12" fill="#1b2142" stroke="#ff8a3d"/><text x="70" y="53" fill="#fff" text-anchor="middle" font-weight="700">${a}</text><path d="M135 47 H185" stroke="#ff8a3d" stroke-width="4" marker-end="url(#a)"/><rect x="190" y="25" width="120" height="45" rx="12" fill="#12351f" stroke="#4ade80"/><text x="250" y="53" fill="#fff" text-anchor="middle" font-weight="700">${b}</text><defs><marker id="a" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto"><path d="M0 0 L6 3 L0 6" fill="#ff8a3d"/></marker></defs></svg>`;
+ if(t.includes('loop')||t.includes('for')||t.includes('while'))return box('i=1 → 2 → 3','stop');
+ if(t.includes('array')||t.includes('vector')||t.includes('list'))return box('[0] [1] [2]','last = size-1');
+ if(t.includes('class')||t.includes('object'))return box('class blueprint','object real');
+ if(t.includes('if')||t.includes('condition'))return box('if true?','Pass / Fail');
+ if(t.includes('function')||t.includes('method'))return box('input → function','return output');
+ if(t.includes('debug'))return box('bug line','fix ✓');
+ return box('variable box','value inside')}
+function predictData(){let l=lesson();return {q:'Before Run, predict output: '+l.expected.split(' ')[0]+' ...? Full expected hidden in task. Type full output.',a:l.expected}}
+function fillData(){let need=(lesson().need||['cout'])[0];return {q:'Fill missing: ____  is needed in this lesson ('+lesson().title+')',a:need}}
+const PROJECTS=['Calculator','Grade Checker','Guessing Game','Expense Tracker','Student Manager','Shop Inventory','Library / POS'];
+function renderFeatures(){
+ $('streak').textContent=streakDays()+' day(s)';
+ let di=dailyIndex();$('dailyChallenge').textContent=TRACKS[track][di].title+' (+20 XP bonus idea)';
+ $('badges').innerHTML=badges();
+ $('diagram').innerHTML=diagram();
+ let terms=Object.keys(GLOSS).filter(k=>(lesson().title+' '+lesson().concept).toLowerCase().includes(k));
+ $('glossary').innerHTML=terms.map(k=>`<span class="chip" onclick="alert('${k} = ${GLOSS[k]}')">${k}</span>`).join('')+(lang==='km'?'<p>ខ្មែរ: អាន task, សរសេរ code, Run, Check. ពាក្យ code នៅ English ដដែល.</p>':'');
+ $('predictQ').textContent=predictData().q;$('predictResult').textContent='';$('predictInput').value='';
+ $('fillQ').textContent=fillData().q;$('fillResult').textContent='';$('fillInput').value='';
+ $('projects').innerHTML=PROJECTS.map((x,i)=>`<span class="badge ${i<3?'':'lock'}">${i+1}. ${x}</span>`).join('');
+}
+$('goDaily').onclick=()=>{idx=dailyIndex();render()};
+$('reviewWeak').onclick=()=>{let weak=JSON.parse(localStorage.getItem('cl5_weak')||'[]');if(weak.length){let w=weak[0];track=w.track;idx=w.idx;render();alert('Review weak: '+TRACKS[track][idx].title)}else alert('No weak spot yet. Wrong Check/Quiz will add here.')};
+$('langToggle').onclick=()=>{lang=lang==='en'?'km':'en';localStorage.setItem('cl4_lang',lang);renderFeatures()};
+$('readTask').onclick=()=>{speechSynthesis.cancel();let u=new SpeechSynthesisUtterance(lesson().concept+'. '+lesson().task);u.lang='en-US';u.rate=.85;speechSynthesis.speak(u)};
+$('checkPredict').onclick=()=>{let ok=norm($('predictInput').value)===norm(predictData().a);$('predictResult').textContent=ok?'✓ Correct predict!':'✗ Real expected: '+predictData().a+' — read task again.'};
+$('checkFill').onclick=()=>{let ok=$('fillInput').value.trim()===fillData().a;$('fillResult').textContent=ok?'✓ Correct: '+fillData().a:'✗ Answer: '+fillData().a};
+$('saveProject').onclick=()=>{localStorage.setItem('cl5_saved_project',JSON.stringify({track,title:lesson().title,code:$('code').value,at:new Date().toISOString()}));$('projectResult').textContent='Saved project code in this browser.'};
+$('downloadCode').onclick=()=>{let ext=track==='C'?'main.c':track==='C++'?'main.cpp':'Program.cs';let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([$('code').value],{type:'text/plain'}));a.download=ext;a.click()};
+$('exportProgress').onclick=()=>{let data={app:'codelearn-local',version:1,done};for(let k of Object.keys(localStorage))if(k.startsWith('cl4_')||k.startsWith('cl5_'))data[k]=localStorage.getItem(k);let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}));a.download='codelearn-progress.json';a.click()};
+$('importProgress').onchange=e=>{let f=e.target.files[0];if(!f)return;f.text().then(t=>{let d=JSON.parse(t);if(d.app!=='codelearn-local')return alert('Wrong file');for(let k of Object.keys(d))if(k.startsWith('cl4_')||k.startsWith('cl5_'))localStorage.setItem(k,d[k]);alert('Progress imported');location.reload()})};
+function markWeak(){let weak=JSON.parse(localStorage.getItem('cl5_weak')||'[]');weak.unshift({track,idx,at:Date.now()});localStorage.setItem('cl5_weak',JSON.stringify(weak.slice(0,30)))}
 function daily(){let today=new Date().toISOString().slice(0,10);let dc=Object.values(done).filter(x=>(x.at||'').startsWith(today)).length;$('daily').textContent=`Today goal: ${Math.min(dc,3)}/3 lessons ${dc>=3?'✓ bonus done':'●'.repeat(dc)+'○'.repeat(Math.max(0,3-dc))}`}
-let oldRender=render; render=function(){oldRender();daily();highlight();renderQuiz();let a=document.querySelector('.lesson.active');if(a)a.scrollIntoView({block:'center'})};
+let oldRender=render; render=function(){oldRender();daily();highlight();renderQuiz();renderFeatures();let a=document.querySelector('.lesson.active');if(a)a.scrollIntoView({block:'center'})};
 render();
 </script></body></html>
