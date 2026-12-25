@@ -48,6 +48,27 @@ const server=http.createServer(async(req,res)=>{
  }
  if(req.headers['x-codelearn-token']!==TOKEN){res.writeHead(401);return res.end('unauthorized')}
  if(req.url==='/api/health'){let sdk=false;try{const {execFileSync}=require('child_process');sdk=execFileSync('C:\\Program Files\\dotnet\\dotnet.exe',['--list-sdks'],{timeout:5000,env:{...process.env,USERPROFILE:process.env.USERPROFILE||os.homedir(),HOME:process.env.USERPROFILE||os.homedir()}}).toString().trim().length>0}catch{} res.writeHead(200,{'Content-Type':'application/json'});return res.end(JSON.stringify({ok:true,gcc:fs.existsSync('C:\\msys64\\ucrt64\\bin\\gcc.exe'),gpp:fs.existsSync('C:\\msys64\\ucrt64\\bin\\g++.exe'),dotnet:fs.existsSync('C:\\Program Files\\dotnet\\dotnet.exe'),dotnetSdk:sdk}))}
+
+ if(req.url==='/api/tts'&&req.method==='POST'){
+   let body=''; req.on('data',d=>{body+=d; if(body.length>10000)req.destroy()});
+   req.on('end',async()=>{
+     try{
+       const j=JSON.parse(body);
+       const text=String(j.text||'').slice(0,800);
+       const voice=j.voice==='km-KH-PisethNeural'?'km-KH-PisethNeural':'km-KH-SreymomNeural';
+       if(!text) throw new Error('empty text');
+       const cacheDir=path.join(os.tmpdir(),'codelearn-tts'); fs.mkdirSync(cacheDir,{recursive:true});
+       const hash=crypto.createHash('sha256').update(voice+'|'+text).digest('hex');
+       const file=path.join(cacheDir,hash+'.mp3');
+       if(!fs.existsSync(file)){
+         const r=await run('python',['-m','edge_tts','--voice',voice,'--text',text,'--write-media',file],cacheDir,'',30000);
+         if(!r.ok||!fs.existsSync(file)) throw new Error('edge-tts failed: '+(r.stderr||r.stdout));
+       }
+       const audio=fs.readFileSync(file);
+       res.writeHead(200,{'Content-Type':'audio/mpeg','Content-Length':audio.length}); res.end(audio);
+     }catch(e){res.writeHead(500,{'Content-Type':'application/json'});res.end(JSON.stringify({status:'error',stderr:e.message}))}
+   }); return;
+ }
  if(req.url==='/api/run'&&req.method==='POST'){
    if(busy){res.writeHead(429,{'Content-Type':'application/json'});return res.end(JSON.stringify({status:'busy',stderr:'One run at a time'}))}
    let body=''; req.on('data',d=>{body+=d; if(body.length>70000)req.destroy()});

@@ -29,3 +29,10 @@ Then double-click `start-codelearn.bat` and open http://127.0.0.1:17322
 Local only on 127.0.0.1. Code runs on your PC as your Windows user. Do not run code from strangers.
 
 Lesson topics follow common beginner sequence; lesson text/examples/exercises are original.
+
+## Khmer AI voice
+Optional online Khmer voice Sreymom/Piseth via edge-tts:
+```powershell
+python -m pip install --user edge-tts
+```
+CodeLearn server `/api/tts` generates/caches MP3 locally. Needs internet. Personal/local learning use; check licence before commercial use.
