@@ -69,6 +69,36 @@ const server=http.createServer(async(req,res)=>{
      }catch(e){res.writeHead(500,{'Content-Type':'application/json'});res.end(JSON.stringify({status:'error',stderr:e.message}))}
    }); return;
  }
+
+ if(req.url==='/api/sql'&&req.method==='POST'){
+   let body=''; req.on('data',d=>{body+=d; if(body.length>20000)req.destroy()});
+   req.on('end',()=>{
+     try{
+       const j=JSON.parse(body); const sql=String(j.sql||'').slice(0,8000);
+       if(!sql.trim()) throw new Error('empty SQL');
+       if(/\b(attach|detach|vacuum|pragma|load_extension)\b/i.test(sql)) throw new Error('Blocked SQL for safety');
+       const {DatabaseSync}=require('node:sqlite');
+       const db=new DatabaseSync(':memory:');
+       db.exec(`CREATE TABLE customers(id INTEGER PRIMARY KEY,name TEXT,city TEXT);
+       CREATE TABLE products(id INTEGER PRIMARY KEY,name TEXT,category TEXT,price REAL,stock INTEGER);
+       CREATE TABLE orders(id INTEGER PRIMARY KEY,customer_id INTEGER,product_id INTEGER,quantity INTEGER);
+       INSERT INTO customers VALUES(1,'Dara','Phnom Penh'),(2,'Sokha','Siem Reap'),(3,'Mina','Phnom Penh');
+       INSERT INTO products VALUES(1,'Cap','Clothing',35,3),(2,'Shoes','Clothing',60,5),(3,'Headphones','Electronics',25,11),(4,'Tea Table','Furniture',180,7);
+       INSERT INTO orders VALUES(1,1,1,2),(2,1,3,1),(3,2,2,1);`);
+       let rows=[],columns=[],changes=0;
+       const trimmed=sql.trim().replace(/;$/,'');
+       if(/^(select|with)\b/i.test(trimmed)){
+         const stmt=db.prepare(trimmed); rows=stmt.all().slice(0,200); columns=rows.length?Object.keys(rows[0]):[];
+       }else{
+         const info=db.exec(sql); changes=1;
+         rows=db.prepare("SELECT 'OK' AS result").all(); columns=['result'];
+       }
+       db.close();
+       const stdout=rows.map(r=>columns.map(c=>String(r[c])).join(' ')).join('\n');
+       res.writeHead(200,{'Content-Type':'application/json'});res.end(JSON.stringify({status:'ok',columns,rows,stdout,stderr:''}));
+     }catch(e){res.writeHead(200,{'Content-Type':'application/json'});res.end(JSON.stringify({status:'compile_error',stdout:'',stderr:e.message}))}
+   }); return;
+ }
  if(req.url==='/api/run'&&req.method==='POST'){
    if(busy){res.writeHead(429,{'Content-Type':'application/json'});return res.end(JSON.stringify({status:'busy',stderr:'One run at a time'}))}
    let body=''; req.on('data',d=>{body+=d; if(body.length>70000)req.destroy()});
