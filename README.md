@@ -13,6 +13,9 @@ Learn syntax and variables, run/check real code, pick-the-right-one quizzes, deb
 - Quiz: pick the right one
 - Debug training: find bug and fix code
 - Medium Shop Inventory project steps
+- Games: Bug Hunt, Output Race, Typing Race, Memory Match, Boss Debug, Shop Builder
+- Streak, badges, daily challenge, weak review, picture diagram, Khmer glossary, predict output, fill blank, export/import progress
+- Transfer: git clone or copy zip, install tools, start bat; export progress JSON from app for other machine
 
 ## Run on Windows
 Install:
